@@ -1,6 +1,21 @@
-# API Reference
+# 📖 API Reference
 
 Complete API documentation for the Games SDK.
+
+---
+
+## 📋 Table of Contents
+
+- [Core](#core)
+- [Branded Type Factories](#branded-type-factories)
+- [Type Guards](#type-guards)
+- [State Hooks](#state-hooks)
+- [Event Types](#event-types)
+- [Dev Tooling](#dev-tooling)
+- [Capability APIs](#capability-apis)
+- [Error Classes](#error-classes)
+
+---
 
 ## Core
 
@@ -14,19 +29,33 @@ function createGame<TState = unknown>(
 ): GameRegistration<TState>
 ```
 
-**Config:**
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `config` | `GameConfig<TState>` | Game configuration |
+
+**GameConfig:**
+
 ```typescript
 interface GameConfig<TState> {
-  metadata: GameMetadata;
-  capabilities: readonly Capability[];
-  render: (props: GameRenderProps<TState>) => ReactElement;
+  metadata: GameMetadata;                              // Game metadata
+  capabilities: readonly Capability[];                 // Required capabilities
+  render: (props: GameRenderProps<TState>) => ReactElement;  // Render function
 }
 ```
 
 **Example:**
+
 ```typescript
 const game = createGame({
-  metadata: { ... },
+  metadata: {
+    id: 'com.example.my-game',
+    name: 'My Game',
+    version: '1.0.0',
+    categories: ['memory'],
+    recommendedSessionDurationMs: 300000,
+    capabilities: ['audio'],
+    stateSchemaVersion: 1,
+  },
   capabilities: ['audio'],
   render: MyGameComponent,
 });
@@ -44,7 +73,8 @@ function createCapabilityGuard(
 ): CapabilityGuard
 ```
 
-**Config:**
+**CapabilityGuardConfig:**
+
 ```typescript
 interface CapabilityGuardConfig {
   declaredCapabilities: readonly Capability[];
@@ -55,6 +85,7 @@ interface CapabilityGuardConfig {
 ```
 
 **Returns:**
+
 ```typescript
 interface CapabilityGuard {
   getCapability<T extends Capability>(cap: T): CapabilityResult<CapabilityApiMap[T]>;
@@ -65,56 +96,41 @@ interface CapabilityGuard {
 
 ## Branded Type Factories
 
-### createSessionId
-```typescript
-function createSessionId(value: string): SessionId
-```
+| Factory | Signature | Constraints |
+|---------|-----------|-------------|
+| `createSessionId` | `(value: string) => SessionId` | Non-empty string |
+| `createLevelId` | `(value: string) => LevelId` | Non-empty string |
+| `createDifficulty` | `(value: number) => Difficulty` | Integer 1–10 |
+| `createTimestamp` | `(ms?: number) => Timestamp` | Defaults to `Date.now()` |
+| `createDuration` | `(ms: number) => DurationMs` | Non-negative integer |
 
-### createLevelId
-```typescript
-function createLevelId(value: string): LevelId
-```
+**Examples:**
 
-### createDifficulty
 ```typescript
-function createDifficulty(value: number): Difficulty
-// value must be integer 1-10
-```
-
-### createTimestamp
-```typescript
-function createTimestamp(ms?: number): Timestamp
-// defaults to Date.now()
-```
-
-### createDuration
-```typescript
-function createDuration(ms: number): DurationMs
-// ms must be non-negative integer
+const sessionId = createSessionId('sess-abc-123');
+const levelId = createLevelId('level-1');
+const difficulty = createDifficulty(5);      // Must be 1-10
+const timestamp = createTimestamp();          // Current time
+const duration = createDuration(5000);        // 5000ms
 ```
 
 ---
 
 ## Type Guards
 
-### isValidSessionId
-```typescript
-function isValidSessionId(value: unknown): value is string
-```
+| Guard | Signature | Description |
+|-------|-----------|-------------|
+| `isValidSessionId` | `(value: unknown) => value is string` | Check valid session ID |
+| `isValidLevelId` | `(value: unknown) => value is string` | Check valid level ID |
+| `isValidDifficulty` | `(value: unknown) => value is number` | Check valid difficulty (1-10) |
+| `isValidDuration` | `(value: unknown) => value is number` | Check valid duration (≥0) |
 
-### isValidLevelId
-```typescript
-function isValidLevelId(value: unknown): value is string
-```
+**Example:**
 
-### isValidDifficulty
 ```typescript
-function isValidDifficulty(value: unknown): value is number
-```
-
-### isValidDuration
-```typescript
-function isValidDuration(value: unknown): value is number
+if (isValidDifficulty(userInput)) {
+  const difficulty = createDifficulty(userInput);
+}
 ```
 
 ---
@@ -122,6 +138,9 @@ function isValidDuration(value: unknown): value is number
 ## State Hooks
 
 ### useSaveGameState
+
+Create a function to save persistent state.
+
 ```typescript
 function useSaveGameState(
   emit: (event: GameEvent) => void,
@@ -129,7 +148,12 @@ function useSaveGameState(
 ): (state: unknown) => void
 ```
 
+---
+
 ### useGameState
+
+Load saved state with fallback and optional validation.
+
 ```typescript
 function useGameState<TState>(
   savedState: TState | undefined,
@@ -138,7 +162,12 @@ function useGameState<TState>(
 ): TState
 ```
 
+---
+
 ### useAutoSaveState
+
+State that automatically saves on every change.
+
 ```typescript
 function useAutoSaveState<TState>(
   emit: (event: GameEvent) => void,
@@ -147,7 +176,12 @@ function useAutoSaveState<TState>(
 ): [TState, (updater: TState | ((prev: TState) => TState)) => void]
 ```
 
+---
+
 ### createStateMigrator
+
+Create a state migrator for schema upgrades.
+
 ```typescript
 function createStateMigrator(
   migrations: Record<number, (state: unknown) => unknown>
@@ -159,53 +193,111 @@ function createStateMigrator(
 ## Event Types
 
 ### Session Events
-- `SESSION_STARTED`
-- `SESSION_ENDED`
-- `SESSION_ABORTED`
+
+| Event | Description | Required Fields |
+|-------|-------------|-----------------|
+| `SESSION_STARTED` | Session began | `sessionId` |
+| `SESSION_ENDED` | Session completed | `sessionId`, `reason`, `totalDurationMs` |
+| `SESSION_ABORTED` | Session terminated abnormally | `sessionId`, `reason`, `durationBeforeAbortMs` |
 
 ### Progression Events
-- `LEVEL_STARTED`
-- `LEVEL_COMPLETED`
-- `LEVEL_FAILED`
-- `CHECKPOINT_REACHED`
+
+| Event | Description | Required Fields |
+|-------|-------------|-----------------|
+| `LEVEL_STARTED` | Level began | `levelId`, `attemptNumber`, `difficulty` |
+| `LEVEL_COMPLETED` | Level finished successfully | `levelId`, `attemptNumber`, `durationMs`, `difficulty` |
+| `LEVEL_FAILED` | Level failed | `levelId`, `attemptNumber`, `durationMs`, `difficulty` |
+| `CHECKPOINT_REACHED` | Checkpoint hit | `levelId`, `checkpointId`, `elapsedMs` |
 
 ### Performance Events
-- `PERFORMANCE_REPORTED`
+
+| Event | Description | Fields (all optional) |
+|-------|-------------|----------------------|
+| `PERFORMANCE_REPORTED` | Performance metrics | `accuracy`, `reactionTimeMs`, `errorCount`, `hintsUsed`, `streakLength`, `successRate`, `itemsCompleted`, `levelId` |
 
 ### Time Events
-- `ACTIVE_TIME_REPORTED`
+
+| Event | Description | Required Fields |
+|-------|-------------|-----------------|
+| `ACTIVE_TIME_REPORTED` | Time tracking | `activeDurationMs` |
 
 ### Friction Events
-- `FRICTION_REPORTED`
+
+| Event | Description | Required Fields |
+|-------|-------------|-----------------|
+| `FRICTION_REPORTED` | Difficulty claim | `claimedDifficulty`, `cognitiveLoadType` |
 
 ### Error Events
-- `ERROR_MADE`
-- `FAILURE_OCCURRED`
+
+| Event | Description | Required Fields |
+|-------|-------------|-----------------|
+| `ERROR_MADE` | Individual error | `errorType` |
+| `FAILURE_OCCURRED` | Level failure | `failureType` |
 
 ### State Events
-- `SAVE_GAME_STATE`
+
+| Event | Description | Required Fields |
+|-------|-------------|-----------------|
+| `SAVE_GAME_STATE` | Persist state | `stateBlob`, `schemaVersion` |
 
 ### User Events
-- `USER_SIGNAL`
+
+| Event | Description | Required Fields |
+|-------|-------------|-----------------|
+| `USER_SIGNAL` | User self-report | `signalType` |
 
 ### Dev Events
-- `DEV_LOG` (stripped in production)
+
+| Event | Description | Notes |
+|-------|-------------|-------|
+| `DEV_LOG` | Debug logging | **Stripped in production** |
 
 ---
 
 ## Dev Tooling
 
+> [!NOTE]
+> Import from `@secondsuntech/games-sdk/dev` — tree-shaken in production.
+
 ### createDevHarness
+
 ```typescript
 function createDevHarness(config: DevHarnessConfig): DevHarness
+
+interface DevHarness {
+  context: GameContext;
+  emit: (event: GameEvent) => void;
+  capabilities: CapabilityGuard;
+  inspector: EventInspector;
+  setContextState(state: ContextState): void;
+  updateContext(options: ContextOptions): void;
+  getSessionId(): SessionId | undefined;
+  reset(): void;
+}
 ```
+
+---
 
 ### createEventInspector
+
 ```typescript
 function createEventInspector(): EventInspector
+
+interface EventInspector {
+  capture(event: EmittedEvent): void;
+  getHistory(): readonly EmittedEvent[];
+  filterByType(type: string): readonly EmittedEvent[];
+  getStats(): EventStats;
+  clear(): void;
+  toJSON(): string;
+  subscribe(handler: (event: EmittedEvent) => void): () => void;
+}
 ```
 
+---
+
 ### Mock Context Generators
+
 ```typescript
 function createMockInitialContext(metadata, options?): InitialContext
 function createMockInSessionContext(metadata, options?): InSessionContext
@@ -213,10 +305,13 @@ function createMockSessionEndedContext(metadata, options?): SessionEndedContext
 function createMockContext(state, metadata, options?): GameContext
 ```
 
+---
+
 ### Mock Capability APIs
+
 ```typescript
-const createMockCapabilityApi: CapabilityApiFactory
-const createNoOpCapabilityApi: CapabilityApiFactory
+const createMockCapabilityApi: CapabilityApiFactory    // Logs to console
+const createNoOpCapabilityApi: CapabilityApiFactory   // Silent no-ops
 ```
 
 ---
@@ -224,39 +319,66 @@ const createNoOpCapabilityApi: CapabilityApiFactory
 ## Capability APIs
 
 ### AudioCapabilityApi
+
 ```typescript
 interface AudioCapabilityApi {
   playSound(soundId: string, options?: AudioPlayOptions): void;
   stopSound(soundId: string): void;
   stopAllSounds(): void;
 }
+
+interface AudioPlayOptions {
+  volume?: number;  // 0-1, default 1
+  loop?: boolean;   // default false
+}
 ```
 
+---
+
 ### HapticsCapabilityApi
+
 ```typescript
 interface HapticsCapabilityApi {
   trigger(pattern: HapticPattern): void;
 }
+
+type HapticPattern = 'light' | 'medium' | 'heavy' | 'success' | 'error' | 'selection';
 ```
 
+---
+
 ### TimersCapabilityApi
+
 ```typescript
 interface TimersCapabilityApi {
-  now(): number;
+  now(): number;                                    // Sub-millisecond precision
   setTimeout(callback: () => void, delayMs: number): number;
   clearTimeout(timerId: number): void;
 }
 ```
 
+---
+
 ### SensorsCapabilityApi
+
 ```typescript
 interface SensorsCapabilityApi {
   onAccelerometer(callback: (data: AccelerometerData) => void): () => void;
   onGyroscope(callback: (data: GyroscopeData) => void): () => void;
 }
+
+interface AccelerometerData {
+  x: number;
+  y: number;
+  z: number;
+  timestamp: number;
+}
 ```
 
+---
+
 ### AnimationsCapabilityApi
+
 ```typescript
 interface AnimationsCapabilityApi {
   requestAnimationFrame(callback: (timestamp: number) => void): number;
@@ -268,23 +390,12 @@ interface AnimationsCapabilityApi {
 
 ## Error Classes
 
-### BrandedTypeError
-Base class for branded type validation errors.
-
-### InvalidDifficultyError
-Thrown when difficulty is not 1-10 integer.
-
-### InvalidDurationError
-Thrown when duration is not non-negative integer.
-
-### InvalidSessionIdError
-Thrown when session ID is empty.
-
-### InvalidLevelIdError
-Thrown when level ID is empty.
-
-### CapabilityNotDeclaredError
-Thrown when requesting undeclared capability.
-
-### CapabilityDeniedError
-Thrown when capability check fails (check `isAvailable` instead).
+| Error | Cause | Resolution |
+|-------|-------|------------|
+| `BrandedTypeError` | Base class for type errors | — |
+| `InvalidDifficultyError` | Difficulty not 1-10 integer | Use value 1-10 |
+| `InvalidDurationError` | Duration not non-negative integer | Use value ≥ 0 |
+| `InvalidSessionIdError` | Session ID is empty | Provide non-empty string |
+| `InvalidLevelIdError` | Level ID is empty | Provide non-empty string |
+| `CapabilityNotDeclaredError` | Requesting undeclared capability | Add to metadata |
+| `CapabilityDeniedError` | Capability unavailable | Check `isAvailable` first |

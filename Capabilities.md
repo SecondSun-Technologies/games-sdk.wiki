@@ -1,27 +1,59 @@
-# Capabilities
+# ⚙️ Capabilities
 
-Capabilities are explicit requests for platform features.
+Capabilities are explicit requests for platform features. They represent a **permission model** where games must declare what they need, and the platform decides whether to grant access.
 
-## Philosophy
+---
+
+## 🎯 Philosophy
 
 ```typescript
-// Declaration is REQUEST, not GRANT
+// Declaration is a REQUEST, not a GRANT
 metadata: {
-  capabilities: ['audio', 'haptics'], // Request
+  capabilities: ['audio', 'haptics'],  // "I would like these"
 }
 
 // Platform may still deny at runtime
 const audio = getCapability('audio');
 if (!audio.isAvailable) {
   // User disabled, device unsupported, quiet mode, etc.
+  console.log(audio.unavailableReason);
 }
 ```
 
-**Graceful degradation is required, not optional.**
+> [!IMPORTANT]
+> **Graceful degradation is required, not optional.** Your game must work (perhaps with reduced functionality) even when capabilities are denied.
 
-## Available Capabilities
+---
 
-### Audio
+## 🔄 Capability Flow
+
+```mermaid
+flowchart TD
+    A["📝 Declare in metadata"] --> B{"🔍 Request at runtime"}
+    B --> C{"✅ Available?"}
+    C -->|Yes| D["🎯 Use the API"]
+    C -->|No| E["📋 Check unavailableReason"]
+    E --> F["🔄 Graceful fallback"]
+    
+    style D fill:#2d5a3d,stroke:#4ade80
+    style F fill:#4a4a6a,stroke:#a78bfa
+```
+
+---
+
+## 📋 Available Capabilities
+
+| Capability | Icon | Description |
+|------------|------|-------------|
+| `audio` | 🔊 | Sound effects and audio playback |
+| `haptics` | 📳 | Vibration feedback |
+| `timers` | ⏱️ | High-precision timing |
+| `sensors` | 📡 | Device motion sensors |
+| `animations` | 🎬 | Guaranteed animation frames |
+
+---
+
+## 🔊 Audio
 
 Sound effects and audio playback.
 
@@ -29,97 +61,142 @@ Sound effects and audio playback.
 const audio = getCapability('audio');
 
 if (audio.isAvailable) {
-  audio.api.playSound('success', { volume: 0.8, loop: false });
+  // Play a sound
+  audio.api.playSound('success', { 
+    volume: 0.8, 
+    loop: false 
+  });
+  
+  // Stop a specific sound
   audio.api.stopSound('background');
+  
+  // Stop all sounds
   audio.api.stopAllSounds();
 }
 ```
 
-**May be denied if:**
-- User muted the app
-- Device is in silent mode
-- Platform is in quiet mode
+> [!NOTE]
+> **May be denied if:**
+> - User muted the app
+> - Device is in silent mode
+> - Platform is in quiet hours
 
-### Haptics
+---
 
-Vibration feedback.
+## 📳 Haptics
+
+Vibration feedback patterns.
 
 ```typescript
 const haptics = getCapability('haptics');
 
 if (haptics.isAvailable) {
-  haptics.api.trigger('success'); // 'light' | 'medium' | 'heavy' | 'success' | 'error' | 'selection'
+  haptics.api.trigger('success');
 }
 ```
 
-**May be denied if:**
-- User disabled haptics
-- Device doesn't support vibration
-- Battery saver active
+| Pattern | Use Case |
+|---------|----------|
+| `light` | Subtle confirmation |
+| `medium` | Standard feedback |
+| `heavy` | Strong emphasis |
+| `success` | Positive outcome |
+| `error` | Mistake notification |
+| `selection` | UI selection |
 
-### Timers
+> [!NOTE]
+> **May be denied if:**
+> - User disabled haptics
+> - Device doesn't support vibration
+> - Battery saver is active
 
-High-precision timing.
+---
+
+## ⏱️ Timers
+
+High-precision timing for gameplay.
 
 ```typescript
 const timers = getCapability('timers');
 
 if (timers.isAvailable) {
-  const now = timers.api.now(); // Sub-millisecond precision
-  const id = timers.api.setTimeout(() => { ... }, 1000);
+  // Get precise current time
+  const now = timers.api.now();  // Sub-millisecond precision
+  
+  // Schedule a callback
+  const id = timers.api.setTimeout(() => {
+    console.log('Timer fired!');
+  }, 1000);
+  
+  // Cancel if needed
   timers.api.clearTimeout(id);
 }
 ```
 
-**May be denied if:**
-- Low power mode active
-- Platform restricting CPU usage
+> [!NOTE]
+> **May be denied if:**
+> - Low power mode is active
+> - Platform is restricting CPU usage
 
-### Sensors
+---
 
-Device motion sensors.
+## 📡 Sensors
+
+Device motion sensors (accelerometer, gyroscope).
 
 ```typescript
 const sensors = getCapability('sensors');
 
 if (sensors.isAvailable) {
-  const unsub = sensors.api.onAccelerometer((data) => {
-    console.log(data.x, data.y, data.z, data.timestamp);
+  // Subscribe to accelerometer data
+  const unsubscribe = sensors.api.onAccelerometer((data) => {
+    console.log(`X: ${data.x}, Y: ${data.y}, Z: ${data.z}`);
+    console.log(`Timestamp: ${data.timestamp}`);
   });
   
-  // Later
-  unsub();
+  // Clean up when done
+  unsubscribe();
 }
 ```
 
-**Note:** Callbacks may be throttled/sampled by the platform.
+> [!CAUTION]
+> Sensor callbacks may be **throttled or sampled** by the platform to conserve battery.
 
-**May be denied if:**
-- User denied sensor permission
-- Device doesn't have sensors
-- Privacy mode active
+> [!NOTE]
+> **May be denied if:**
+> - User denied sensor permission
+> - Device doesn't have sensors
+> - Privacy mode is active
 
-### Animations
+---
 
-Guaranteed animation frames.
+## 🎬 Animations
+
+Guaranteed animation frames for smooth visuals.
 
 ```typescript
 const animations = getCapability('animations');
 
 if (animations.isAvailable) {
   const frameId = animations.api.requestAnimationFrame((timestamp) => {
-    // Draw frame
+    // Draw frame at timestamp
+    renderGame(timestamp);
   });
+  
+  // Cancel if needed
   animations.api.cancelAnimationFrame(frameId);
 }
 ```
 
-**May be denied if:**
-- Low-end device
-- Battery saver active
-- Background tab
+> [!NOTE]
+> **May be denied if:**
+> - Low-end device with limited GPU
+> - Battery saver is active
+> - App is in background tab
 
-## Usage Pattern
+---
+
+## 🔧 Usage Pattern
 
 ```typescript
 import { createCapabilityGuard } from '@secondsuntech/games-sdk';
@@ -127,35 +204,43 @@ import { createCapabilityGuard } from '@secondsuntech/games-sdk';
 // Create guard with declared capabilities
 const { getCapability } = createCapabilityGuard({
   declaredCapabilities: metadata.capabilities,
-  apiFactory: platformApiFactory,     // Provided by platform
+  apiFactory: platformApiFactory,      // Provided by platform
   noOpApiFactory: platformNoOpFactory, // Provided by platform
 });
 
 // Request capability
 const haptics = getCapability('haptics');
 
-// Always check availability
+// ALWAYS check availability
 if (haptics.isAvailable) {
   haptics.api.trigger('success');
 } else {
-  // Optional: show visual feedback instead
+  // Optional: log why it's unavailable
   console.log('Haptics unavailable:', haptics.unavailableReason);
+  
+  // Always have a visual fallback
+  showSuccessAnimation();
 }
 ```
 
-## CapabilityResult
+---
+
+## 📦 CapabilityResult
 
 ```typescript
 interface CapabilityResult<TApi> {
   readonly isAvailable: boolean;
-  readonly api: TApi;                    // No-op if unavailable
-  readonly unavailableReason?: string;   // Only if unavailable
+  readonly api: TApi;                   // No-op if unavailable
+  readonly unavailableReason?: string;  // Only if unavailable
 }
 ```
 
-If `isAvailable` is `false`, the API is a **no-op wrapper**—calling methods does nothing but won't throw.
+> [!TIP]
+> If `isAvailable` is `false`, the `api` is a **no-op wrapper**—calling methods does nothing but won't throw errors. This makes it safe to call `.api` methods without checking, but you should still check for proper UX.
 
-## Errors
+---
+
+## ❌ Error Types
 
 ### CapabilityNotDeclaredError
 
@@ -163,32 +248,36 @@ Thrown when requesting an undeclared capability.
 
 ```typescript
 // Metadata declares: ['audio']
-getCapability('haptics'); // ❌ Throws CapabilityNotDeclaredError
+getCapability('haptics');  // ❌ Throws CapabilityNotDeclaredError
 ```
 
-**This is a bug in your game.** Add the capability to metadata.
+> [!CAUTION]
+> This is a **bug in your game**. Add the capability to your metadata.
 
 ### CapabilityDeniedError
 
-**This error should never be caught.** If you're catching it, your code is wrong.
+> [!WARNING]
+> **This error should never be caught.** If you're catching it, your code is wrong.
 
 Check `isAvailable` instead:
 
 ```typescript
-// ❌ Wrong
+// ❌ Wrong pattern
 try {
   haptics.api.trigger('success');
 } catch (e) {
   if (e instanceof CapabilityDeniedError) { ... }
 }
 
-// ✅ Correct
+// ✅ Correct pattern
 if (haptics.isAvailable) {
   haptics.api.trigger('success');
 }
 ```
 
-## Best Practices
+---
+
+## ✅ Best Practices
 
 ### 1. Always Check Availability
 
@@ -198,37 +287,43 @@ if (audio.isAvailable) {
   audio.api.playSound('click');
 }
 
-// ❌ Bad - assumes availability
+// ❌ Bad — assumes availability
 audio.api.playSound('click');
 ```
 
-### 2. Provide Alternatives
+### 2. Provide Visual Alternatives
 
 ```typescript
 function confirmAction() {
+  // Try non-visual feedback
   if (haptics.isAvailable) {
     haptics.api.trigger('success');
   }
   
-  // Always show visual feedback too
-  showSuccessAnimation();
+  // ALWAYS show visual feedback too
+  showSuccessAnimation();  // ← This always works
 }
 ```
 
-### 3. Declare What You Need
-
-Only declare capabilities you actually use:
+### 3. Declare Only What You Need
 
 ```typescript
 // ❌ Don't hoard capabilities
-capabilities: ['audio', 'haptics', 'sensors', 'animations']
+capabilities: ['audio', 'haptics', 'sensors', 'animations', 'timers']
 
-// ✅ Be specific
+// ✅ Be specific about what you actually use
 capabilities: ['audio', 'haptics']
 ```
 
-## Next Steps
+> [!TIP]
+> Unused capability declarations waste resources and may trigger unnecessary permission prompts.
 
-- [[State Management]] - Ephemeral and persistent state
-- [[Developer Tooling]] - Testing capabilities locally
-- [[API Reference]] - Complete API docs
+---
+
+## ⏭️ Next Steps
+
+| Topic | Description |
+|-------|-------------|
+| [[State Management]] | Ephemeral and persistent state |
+| [[Developer Tooling]] | Testing capabilities locally |
+| [[API Reference]] | Complete capability API docs |

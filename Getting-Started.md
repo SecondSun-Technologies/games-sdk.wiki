@@ -1,67 +1,135 @@
-# Getting Started
+# 🚀 Getting Started
 
-This guide will get you up and running with the SecondSun Games SDK.
+Get up and running with the SecondSun Games SDK in minutes.
 
-## Prerequisites
+---
 
-- Node.js 18+
-- React 18+
-- TypeScript 5.3+
+## 📋 Prerequisites
 
-## Installation
+> [!IMPORTANT]
+> Ensure you have the following installed before proceeding:
+
+| Requirement | Minimum Version | Notes |
+|-------------|-----------------|-------|
+| **Node.js** | 18+ | [Download](https://nodejs.org/) |
+| **React** | 18+ | Included as peer dependency |
+| **TypeScript** | 5.3+ | Strict mode required |
+
+---
+
+## 📦 Installation
 
 ```bash
 npm install @secondsuntech/games-sdk
 ```
 
-## Your First Game
+Or with your preferred package manager:
 
-### 1. Create the Game Component
+```bash
+# Yarn
+yarn add @secondsuntech/games-sdk
+
+# pnpm
+pnpm add @secondsuntech/games-sdk
+```
+
+---
+
+## 🎯 What You'll Build
+
+By the end of this guide, you'll have:
+
+- ✅ A fully functional game component
+- ✅ Proper event emission
+- ✅ Context state handling
+- ✅ Local development setup
+
+---
+
+## 🛠️ Your First Game
+
+### Step 1: Create the Game Component
+
+Create a new file `MyGame.tsx`:
 
 ```typescript
 import type { GameRenderProps } from '@secondsuntech/games-sdk';
 
+// Define your persistent state shape (if any)
 interface MyGameState {
   highScore: number;
 }
 
 function MyGame({ context, emit }: GameRenderProps<MyGameState>) {
-  // Check if we're in an active session
+  // 🔍 Always check context state first
   if (context.state !== 'IN_SESSION') {
-    return <div>Waiting for session...</div>;
+    return (
+      <div className="welcome">
+        <h1>Welcome!</h1>
+        <p>Waiting for session to start...</p>
+      </div>
+    );
   }
 
+  // ✅ Now we know we're in an active session
   const handleSuccess = () => {
+    // Emit an observation about what happened
     emit({
       type: 'PERFORMANCE_REPORTED',
       accuracy: 1.0,
       streakLength: 1,
+      reactionTimeMs: 250,
     });
   };
 
   return (
-    <div>
-      <h1>Welcome to My Game!</h1>
-      <p>Session: {context.sessionId}</p>
-      <button onClick={handleSuccess}>I did it!</button>
+    <div className="game">
+      <h1>My First Game</h1>
+      <p>Session: <code>{context.sessionId}</code></p>
+      <button onClick={handleSuccess}>
+        I did it! 🎉
+      </button>
     </div>
   );
 }
+
+export default MyGame;
 ```
 
-### 2. Register the Game
+> [!TIP]
+> The `emit` function is **fire-and-forget**. It never throws, never blocks, and never returns a value. Just call it and move on.
+
+---
+
+### Step 2: Register the Game
+
+Create `index.ts` to register your game with the platform:
 
 ```typescript
 import { createGame } from '@secondsuntech/games-sdk';
+import MyGame from './MyGame';
 
 export const game = createGame({
   metadata: {
-    id: 'com.mycompany.my-game',
+    // Unique identifier (reverse domain notation)
+    id: 'com.mycompany.my-first-game',
+    
+    // Display name shown to users
     name: 'My First Game',
+    
+    // Semantic version
     version: '1.0.0',
+    
+    // Cognitive categories this game targets
     categories: ['memory'],
-    recommendedSessionDurationMs: 300000, // 5 minutes
+    
+    // Suggested session length (5 minutes)
+    recommendedSessionDurationMs: 300000,
+    
+    // Platform features you'll use
     capabilities: [],
+    
+    // Version of your save state schema
     stateSchemaVersion: 1,
   },
   capabilities: [],
@@ -69,39 +137,76 @@ export const game = createGame({
 });
 ```
 
-### 3. Test Locally
+> [!NOTE]
+> The `id` should follow reverse domain notation (e.g., `com.yourcompany.game-name`) and must be unique across the platform.
+
+---
+
+### Step 3: Test Locally with Dev Harness
+
+The SDK provides a dev harness for local testing without the platform:
 
 ```typescript
 import { createDevHarness } from '@secondsuntech/games-sdk/dev';
+import MyGame from './MyGame';
+import { game } from './index';
 
+// Create the harness with your game's metadata
 const harness = createDevHarness({
   metadata: game.metadata,
-  logEvents: true,
+  logEvents: true,  // 📝 Log all emitted events to console
+  contextOptions: {
+    savedGameState: { highScore: 100 },  // Mock saved state
+  },
 });
 
-// Render with harness
-<MyGame context={harness.context} emit={harness.emit} />
+// Render your game with the harness
+function DevApp() {
+  return (
+    <MyGame 
+      context={harness.context} 
+      emit={harness.emit} 
+    />
+  );
+}
 
-// Check emitted events
+// 🔍 Inspect emitted events
 console.log(harness.inspector.getStats());
+console.log(harness.inspector.getHistory());
 ```
 
-## Project Structure
+> [!TIP]
+> Use `harness.setContextState('IN_SESSION')` to simulate different lifecycle states.
+
+---
+
+## 📁 Recommended Project Structure
 
 ```
 my-game/
 ├── src/
-│   ├── index.ts          # Game registration
-│   ├── MyGame.tsx        # Main component
-│   ├── components/       # UI components
-│   └── hooks/            # Custom hooks
+│   ├── index.ts          # Game registration (createGame)
+│   ├── MyGame.tsx        # Main game component
+│   ├── components/       # Reusable UI components
+│   │   ├── GameBoard.tsx
+│   │   └── ScoreDisplay.tsx
+│   ├── hooks/            # Custom React hooks
+│   │   └── useGameLogic.ts
+│   └── types/            # TypeScript types
+│       └── state.ts
 ├── package.json
-└── tsconfig.json
+├── tsconfig.json
+└── README.md
 ```
 
-## TypeScript Configuration
+---
 
-Ensure strict mode is enabled:
+## ⚙️ TypeScript Configuration
+
+> [!WARNING]
+> The SDK requires strict TypeScript settings to ensure type safety with branded types.
+
+Add these settings to your `tsconfig.json`:
 
 ```json
 {
@@ -109,14 +214,68 @@ Ensure strict mode is enabled:
     "strict": true,
     "exactOptionalPropertyTypes": true,
     "noUncheckedIndexedAccess": true,
-    "noImplicitReturns": true
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noPropertyAccessFromIndexSignature": true
   }
 }
 ```
 
-## Next Steps
+| Setting | Why It Matters |
+|---------|----------------|
+| `strict` | Enables all strict type-checking options |
+| `exactOptionalPropertyTypes` | Prevents `undefined` from being assigned to optional properties |
+| `noUncheckedIndexedAccess` | Forces you to handle potentially undefined array/object access |
+| `noImplicitReturns` | Ensures all code paths return a value |
 
-- [[Core Concepts]] - Understand the SDK philosophy
-- [[Event System]] - Learn about events
-- [[Capabilities]] - Request platform features
-- [[Developer Tooling]] - Testing and debugging
+---
+
+## 🔧 Troubleshooting
+
+<details>
+<summary><strong>❓ Events not appearing in console?</strong></summary>
+
+Make sure you:
+1. Set `logEvents: true` in `createDevHarness`
+2. Are using `harness.emit`, not a custom mock
+3. Check `harness.inspector.getHistory()` directly
+
+</details>
+
+<details>
+<summary><strong>❓ TypeScript errors with branded types?</strong></summary>
+
+Never cast directly to branded types:
+```typescript
+// ❌ Don't do this
+const id = 'my-id' as SessionId;
+
+// ✅ Use the factory
+const id = createSessionId('my-id');
+```
+
+</details>
+
+<details>
+<summary><strong>❓ Context always shows INITIAL?</strong></summary>
+
+Use `harness.setContextState('IN_SESSION')` to simulate an active session:
+```typescript
+const harness = createDevHarness({ metadata });
+harness.setContextState('IN_SESSION');
+```
+
+</details>
+
+---
+
+## ⏭️ Next Steps
+
+Now that you have a working game, dive deeper:
+
+| Topic | Description |
+|-------|-------------|
+| [[Core Concepts]] | Understand the SDK's philosophy and trust model |
+| [[Event System]] | Learn about all available events |
+| [[Capabilities]] | Request platform features (audio, haptics, etc.) |
+| [[Developer Tooling]] | Advanced testing and debugging tools |

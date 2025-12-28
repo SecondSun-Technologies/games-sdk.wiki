@@ -1,122 +1,211 @@
-# FAQ
+# ❓ FAQ
 
 Frequently asked questions about the Games SDK.
 
+---
+
+## 📋 Quick Navigation
+
+- [General](#general)
+- [Events](#events)
+- [Capabilities](#capabilities)
+- [State](#state)
+- [Types](#types)
+- [Development](#development)
+- [Troubleshooting](#troubleshooting)
+
+---
+
 ## General
 
-### Why can't games calculate scores?
+<details>
+<summary><strong>🤔 Why can't games calculate scores?</strong></summary>
 
 Games emit observations; the platform calculates scores. This ensures:
-- Consistent scoring across all games
-- Tamper-resistant analytics
-- Platform can evolve scoring without game updates
 
-### Why are events fire-and-forget?
+| Benefit | Explanation |
+|---------|-------------|
+| **Consistency** | All games scored by the same algorithms |
+| **Tamper-resistance** | Games can't inflate scores |
+| **Evolvability** | Platform can improve scoring without updating games |
+
+</details>
+
+<details>
+<summary><strong>🤔 Why are events fire-and-forget?</strong></summary>
 
 If games could await event delivery:
 - They could block on network issues
 - They could make decisions based on platform responses
 - They'd have authority they shouldn't have
 
-Fire-and-forget keeps games stateless and unprivileged.
+Fire-and-forget keeps games **stateless** and **unprivileged**.
 
-### What happens to invalid events?
+</details>
+
+<details>
+<summary><strong>🤔 What happens to invalid events?</strong></summary>
 
 | Mode | Behavior |
 |------|----------|
-| Development | Console error + dropped |
-| Production | Silently dropped |
+| **Development** | Console error + dropped |
+| **Production** | Silently dropped |
 
 Your game continues either way. Invalid events just don't reach the platform.
 
+</details>
+
+---
+
 ## Events
 
-### My accuracy is 1.0000001, will it be rejected?
+<details>
+<summary><strong>📊 My accuracy is 1.0000001, will it be rejected?</strong></summary>
 
-No. Analytics fields like `accuracy` and `successRate` are **clamped** to [0, 1], not rejected. In development, you'll see a warning.
+**No.** Analytics fields like `accuracy` and `successRate` are **clamped** to [0, 1], not rejected.
 
-### How many events should I emit per session?
+In development, you'll see a warning. In production, it's silently clamped.
+
+</details>
+
+<details>
+<summary><strong>📊 How many events should I emit per session?</strong></summary>
 
 | Count | Assessment |
 |-------|------------|
-| 10-50 | ✅ Healthy |
-| 100+ | ⚠️ Too chatty |
-| 1-2 | ⚠️ Not enough signal |
+| **10–50** | ✅ Healthy |
+| **100+** | ⚠️ Too chatty — reconsider granularity |
+| **1–2** | ⚠️ Not enough signal — add more observations |
 
-### What's the difference between LEVEL_FAILED and ERROR_MADE?
+Emit at **logical boundaries** (level start, level end, checkpoints) rather than every click or frame.
 
-- `ERROR_MADE` - Individual mistakes during play
-- `LEVEL_FAILED` - Level termination due to failure
+</details>
+
+<details>
+<summary><strong>📊 What's the difference between LEVEL_FAILED and ERROR_MADE?</strong></summary>
+
+| Event | Granularity | When to Use |
+|-------|-------------|-------------|
+| `ERROR_MADE` | Individual | Each mistake during play |
+| `LEVEL_FAILED` | Aggregate | Level termination due to failure |
 
 You might emit many `ERROR_MADE` events before one `LEVEL_FAILED`.
 
+</details>
+
+---
+
 ## Capabilities
 
-### Why was my capability denied?
+<details>
+<summary><strong>⚙️ Why was my capability denied?</strong></summary>
 
 Common reasons:
-- User disabled the feature in settings
-- Device doesn't support it
-- Platform is in "quiet mode"
-- Battery saver is active
 
-Check `unavailableReason` for details.
+| Reason | Example |
+|--------|---------|
+| User preference | App muted |
+| Device limitation | No vibration motor |
+| Platform mode | Quiet hours active |
+| System state | Battery saver on |
+| Permission | Sensor access denied |
 
-### What happens if I call a denied capability?
+Check `unavailableReason` for details:
 
-Nothing. The API is a no-op wrapper. Methods do nothing but won't throw.
+```typescript
+const haptics = getCapability('haptics');
+if (!haptics.isAvailable) {
+  console.log('Denied:', haptics.unavailableReason);
+}
+```
 
-### Why must I declare capabilities in metadata?
+</details>
+
+<details>
+<summary><strong>⚙️ What happens if I call a denied capability?</strong></summary>
+
+**Nothing.** The API is a no-op wrapper. Methods do nothing but won't throw.
+
+This makes it safe to call without checking, but you should check for proper UX (e.g., to show visual feedback instead).
+
+</details>
+
+<details>
+<summary><strong>⚙️ Why must I declare capabilities in metadata?</strong></summary>
 
 Explicit declaration:
-- Prevents "works on my machine" bugs
-- Lets platform allocate resources
-- Makes requirements clear for review
+- ✅ Prevents "works on my machine" bugs
+- ✅ Lets platform allocate resources
+- ✅ Makes requirements clear for review
+- ✅ Enables static analysis
+
+</details>
+
+---
 
 ## State
 
-### How big can savedGameState be?
+<details>
+<summary><strong>💾 How big can savedGameState be?</strong></summary>
 
-Maximum ~1MB. Keep it minimal.
+Maximum **~1MB**. Keep it minimal.
 
-### When should I save state?
+> [!WARNING]
+> Large save events may be silently dropped.
 
-At logical breakpoints:
-- Level completion
-- Unlocking content
-- Significant achievements
+</details>
 
-**Not** every frame or click.
+<details>
+<summary><strong>💾 When should I save state?</strong></summary>
 
-### What if saved state is corrupted?
+At **logical breakpoints**:
+- ✅ Level completion
+- ✅ Unlocking content
+- ✅ Significant achievements
+- ✅ Settings changes
+
+**Not** every frame, click, or animation step.
+
+</details>
+
+<details>
+<summary><strong>💾 What if saved state is corrupted?</strong></summary>
 
 Always provide a default fallback:
 
 ```typescript
 const state = useGameState(
   context.savedGameState,
-  defaultState,  // Fallback
-  validateState  // Validator
+  defaultState,  // ← Fallback for new users or corruption
+  validateState  // ← Type guard validator
 );
 ```
 
+</details>
+
+---
+
 ## Types
 
-### Why can't I cast to branded types?
+<details>
+<summary><strong>🔐 Why can't I cast to branded types?</strong></summary>
 
 Direct casting bypasses validation:
 
 ```typescript
-// ❌ This could be invalid
+// ❌ This could be invalid — no runtime check!
 const bad = '' as SessionId;
 
-// ✅ This validates
+// ✅ This validates at runtime
 const good = createSessionId('valid-id');
 ```
 
-### What if createDifficulty throws?
+</details>
 
-Catch it at the input boundary, not throughout your code:
+<details>
+<summary><strong>🔐 What if createDifficulty throws?</strong></summary>
+
+Catch it at the **input boundary**, not throughout your code:
 
 ```typescript
 function handleDifficultySelect(raw: number) {
@@ -124,68 +213,150 @@ function handleDifficultySelect(raw: number) {
     const difficulty = createDifficulty(raw);
     startLevel(difficulty);
   } catch (e) {
-    showError('Please select 1-10');
+    showError('Please select a number from 1 to 10');
   }
 }
 ```
 
+</details>
+
+---
+
 ## Development
 
-### How do I test locally without the platform?
+<details>
+<summary><strong>🛠️ How do I test locally without the platform?</strong></summary>
 
 Use the dev harness:
 
 ```typescript
 import { createDevHarness } from '@secondsuntech/games-sdk/dev';
 
-const harness = createDevHarness({ metadata });
+const harness = createDevHarness({ 
+  metadata,
+  logEvents: true,  // See all events in console
+});
+
 <MyGame context={harness.context} emit={harness.emit} />
 ```
 
-### Are dev tools included in production builds?
+</details>
 
-No. The `/dev` import path is tree-shaken in production.
+<details>
+<summary><strong>🛠️ Are dev tools included in production builds?</strong></summary>
 
-### How do I see emitted events?
+**No.** The `/dev` import path is tree-shaken in production builds.
 
 ```typescript
-// Option 1: Enable logging
-const harness = createDevHarness({ metadata, logEvents: true });
-
-// Option 2: Use inspector
-console.log(harness.inspector.getHistory());
+// This import is removed in production
+import { createDevHarness } from '@secondsuntech/games-sdk/dev';
 ```
+
+</details>
+
+<details>
+<summary><strong>🛠️ How do I see emitted events?</strong></summary>
+
+**Option 1:** Enable logging
+
+```typescript
+const harness = createDevHarness({ 
+  metadata, 
+  logEvents: true  // ← Logs to console
+});
+```
+
+**Option 2:** Use the inspector
+
+```typescript
+console.log(harness.inspector.getHistory());
+console.log(harness.inspector.getStats());
+```
+
+</details>
+
+---
 
 ## Troubleshooting
 
-### TypeScript says my capability isn't declared
+<details>
+<summary><strong>❌ TypeScript says my capability isn't declared</strong></summary>
 
-Add it to both places:
+Add it to **both** places:
 
 ```typescript
 const game = createGame({
   metadata: {
-    capabilities: ['audio'], // Here
+    capabilities: ['audio'],  // ← Here in metadata
   },
-  capabilities: ['audio'],   // And here
+  capabilities: ['audio'],    // ← AND here in config
   render: MyGame,
 });
 ```
 
-### My events aren't being captured
+</details>
 
-1. Check you're using the harness's `emit`, not a mock
-2. Check `logEvents: true` is set
-3. Check the inspector: `harness.inspector.getHistory()`
+<details>
+<summary><strong>❌ My events aren't being captured</strong></summary>
 
-### State isn't persisting between sessions
+Checklist:
+1. ✅ Using `harness.emit`, not a custom mock?
+2. ✅ Set `logEvents: true`?
+3. ✅ Check `harness.inspector.getHistory()` directly?
 
-1. Ensure you're emitting `SAVE_GAME_STATE`
-2. Check the `schemaVersion` matches
-3. Validate your state structure
+```typescript
+const harness = createDevHarness({
+  metadata,
+  logEvents: true,
+});
 
-## Next Steps
+// After some interaction...
+console.log(harness.inspector.getHistory());
+```
 
-- [[Home]] - Back to home
-- [[API Reference]] - Complete API
-- [[Best Practices]] - Guidelines
+</details>
+
+<details>
+<summary><strong>❌ State isn't persisting between sessions</strong></summary>
+
+Checklist:
+1. ✅ Emitting `SAVE_GAME_STATE` events?
+2. ✅ Schema version matches between save and load?
+3. ✅ State structure is valid and JSON-serializable?
+
+```typescript
+// Verify you're saving
+const saveState = useSaveGameState(emit, 1);  // schemaVersion: 1
+saveState({ highScore: 100 });
+
+// Verify you're loading
+const state = useGameState(
+  context.savedGameState,
+  defaultState
+);
+```
+
+</details>
+
+<details>
+<summary><strong>❌ Context always shows INITIAL state</strong></summary>
+
+Use `setContextState` on the harness:
+
+```typescript
+const harness = createDevHarness({ metadata });
+harness.setContextState('IN_SESSION');  // ← Switch to active session
+```
+
+</details>
+
+---
+
+## ⏭️ More Resources
+
+| Topic | Description |
+|-------|-------------|
+| [[Home]] | Back to documentation home |
+| [[API Reference]] | Complete API documentation |
+| [[Best Practices]] | Guidelines and patterns |
+| [[Developer Tooling]] | Testing tools |
