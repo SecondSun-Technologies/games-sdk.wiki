@@ -68,4 +68,4 @@ export const game = createGame({
 
 - [GitHub Repository](https://github.com/SecondSun-Technologies/games-sdk)
 - [Issue Tracker](https://github.com/SecondSun-Technologies/games-sdk/issues)
-- [SecondSun Website](https://secondsun.tech)
+- [SecondSun Website](https://secondsuntech.com)
