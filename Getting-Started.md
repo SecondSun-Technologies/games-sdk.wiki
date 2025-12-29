@@ -54,6 +54,7 @@ Create a new file `MyGame.tsx`:
 
 ```typescript
 import type { GameRenderProps } from '@secondsuntech/games-sdk';
+import { View, Text, Button, Stack } from '@secondsuntech/games-sdk/ui';
 
 // Define your persistent state shape (if any)
 interface MyGameState {
@@ -64,10 +65,10 @@ function MyGame({ context, emit }: GameRenderProps<MyGameState>) {
   // 🔍 Always check context state first
   if (context.state !== 'IN_SESSION') {
     return (
-      <div className="welcome">
-        <h1>Welcome!</h1>
-        <p>Waiting for session to start...</p>
-      </div>
+      <View padding="lg">
+        <Text size="heading">Welcome!</Text>
+        <Text>Waiting for session to start...</Text>
+      </View>
     );
   }
 
@@ -83,13 +84,13 @@ function MyGame({ context, emit }: GameRenderProps<MyGameState>) {
   };
 
   return (
-    <div className="game">
-      <h1>My First Game</h1>
-      <p>Session: <code>{context.sessionId}</code></p>
-      <button onClick={handleSuccess}>
+    <Stack direction="vertical" spacing="md" padding="lg">
+      <Text size="heading">My First Game</Text>
+      <Text>Session: {context.sessionId}</Text>
+      <Button onPress={handleSuccess}>
         I did it! 🎉
-      </button>
-    </div>
+      </Button>
+    </Stack>
   );
 }
 

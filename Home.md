@@ -65,6 +65,13 @@ flowchart TB
 | [[Getting Started]] | Installation, prerequisites, and your first game |
 | [[Core Concepts]] | Philosophy, architecture, and trust model |
 
+### 🎨 UI Layer
+| Page | Description |
+|------|-------------|
+| [[UI Primitives]] | View, Text, Stack, Button—the only way to render |
+| [[Theme System]] | Colors, spacing, typography tokens |
+| [[Platform Renderer]] | How games are mounted and run |
+
 ### 📚 Core Reference
 | Page | Description |
 |------|-------------|
@@ -77,6 +84,7 @@ flowchart TB
 ### 🛠️ Development
 | Page | Description |
 |------|-------------|
+| [[Simulator]] | Device simulator for visual testing |
 | [[Developer Tooling]] | Dev harness, event inspector, mock contexts |
 | [[API Reference]] | Complete API documentation |
 | [[Best Practices]] | Guidelines, patterns, and optimization tips |
@@ -116,12 +124,13 @@ npm install @secondsuntech/games-sdk
 
 ```typescript
 import { createGame } from '@secondsuntech/games-sdk';
+import { View, Text, Button, Stack } from '@secondsuntech/games-sdk/ui';
 import type { GameRenderProps } from '@secondsuntech/games-sdk';
 
-// 1️⃣ Define your game component
+// 1️⃣ Define your game component (using SDK primitives only)
 function MyGame({ context, emit }: GameRenderProps) {
   if (context.state !== 'IN_SESSION') {
-    return <div>Waiting for session...</div>;
+    return <Text>Waiting for session...</Text>;
   }
   
   const handleAction = () => {
@@ -132,7 +141,12 @@ function MyGame({ context, emit }: GameRenderProps) {
     });
   };
   
-  return <button onClick={handleAction}>Play!</button>;
+  return (
+    <Stack direction="vertical" spacing="md" padding="lg">
+      <Text size="heading">My Game</Text>
+      <Button onPress={handleAction}>Play!</Button>
+    </Stack>
+  );
 }
 
 // 2️⃣ Register with the platform
@@ -142,7 +156,7 @@ export const game = createGame({
     name: 'My Game',
     version: '1.0.0',
     categories: ['memory'],
-    recommendedSessionDurationMs: 300000, // 5 minutes
+    recommendedSessionDurationMs: 300000,
     capabilities: [],
     stateSchemaVersion: 1,
   },

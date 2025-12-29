@@ -8,10 +8,14 @@ Tools for developing and testing games locally without the platform.
 
 | Tool | Purpose |
 |------|---------|
+| **[[Simulator]]** | Interactive device simulator for visual testing |
 | **Dev Harness** | Complete local testing environment |
 | **Event Inspector** | Capture and analyze emitted events |
 | **Mock Contexts** | Generate context objects for testing |
 | **Mock Capability APIs** | Test capability behavior locally |
+
+> [!TIP]
+> For visual testing across device profiles, use the [[Simulator]]. For programmatic testing and CI, use the Dev Harness below.
 
 ---
 
